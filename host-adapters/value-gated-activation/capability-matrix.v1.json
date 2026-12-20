@@ -1,0 +1,153 @@
+{
+  "schema": "value-gated-activation.host-capability-matrix/v1",
+  "version": "2026-12-20",
+  "defaultState": "disabled",
+  "evidenceTest": "scripts/value-gated-activation-host-adapter.test.mjs",
+  "adapters": {
+    "codex": {
+      "entrypoint": "scripts/value-gated-activation-host-adapter.mjs",
+      "mechanism": "append-only-global-agents-pointer-isolated-profile-and-single-direction-skill-symlink",
+      "scope": "explicit-global-AGENTS-append-or-isolated-temp-home",
+      "verifiedVersion": "codex-cli 0.178.0",
+      "capabilities": {
+        "rule_injection": {
+          "status": "tested",
+          "evidence": "codex debug prompt-input renders the managed pointer in an isolated HOME and in the real global AGENTS.md append path; this is model-visible prompt assembly, not model compliance"
+        },
+        "skill_discovery": {
+          "status": "tested",
+          "evidence": "codex debug prompt-input lists canonical Skill metadata without preloading its body"
+        },
+        "explicit_request_preserved": {
+          "status": "tested",
+          "evidence": "a user request naming a Skill remains verbatim in the isolated prompt input; model behavior was not run"
+        },
+        "phase_change_instruction": {
+          "status": "tested",
+          "evidence": "the managed rule instructs re-evaluation at task start, new conversation, and phase/goal/tool/risk changes; model compliance was not run"
+        },
+        "idempotent_enable": {
+          "status": "tested",
+          "evidence": "a second isolated enable or global install returns changed=false and leaves bytes and configuration unchanged"
+        },
+        "isolated_home_guard": {
+          "status": "tested",
+          "evidence": "non-temp HOME and symlinked intermediate directories inside HOME are refused before writes"
+        },
+        "global_agents_append_install": {
+          "status": "tested",
+          "evidence": "the global installer appends only a marked block to CODEX_HOME/AGENTS.md, preserves existing bytes, and projects the canonical skill through a one-way symlink"
+        },
+        "global_conflict_refusal": {
+          "status": "tested",
+          "evidence": "malformed markers, unmanaged targets, regular-file placeholders, and AGENTS.md symlinks are refused before writes"
+        },
+        "global_broken_link_repair": {
+          "status": "tested",
+          "evidence": "repair atomically replaces a managed broken link after a repository move and refuses links owned by another target"
+        },
+        "disable": {
+          "status": "tested",
+          "evidence": "managed global block/profile and symlink are removed; subsequent prompt input no longer injects the rule"
+        },
+        "rollback": {
+          "status": "tested",
+          "evidence": "same ownership-checked removal path as disable; byte-for-byte AGENTS.md restoration and link removal are verified"
+        },
+        "minimal_skill_selection": {
+          "status": "not_run",
+          "reason": "host wiring exposes only metadata and does not preload bodies; no model selected a minimal set"
+        },
+        "model_behavior": {
+          "status": "not_run",
+          "reason": "no real model session was invoked"
+        },
+        "activation_accuracy": {
+          "status": "not_run",
+          "reason": "no model behavior sample exists"
+        },
+        "context_overhead": {
+          "status": "not_run",
+          "reason": "prompt-input visibility is not a token-cost measurement"
+        },
+        "latency_overhead": {
+          "status": "not_run",
+          "reason": "local wiring checks do not measure model latency"
+        },
+        "roi": {
+          "status": "not_run",
+          "reason": "no controlled outcome or cost measurements exist"
+        }
+      }
+    },
+    "generic_api": {
+      "entrypoint": "scripts/value-gated-activation-host-adapter.mjs",
+      "mechanism": "verbatim-canonical-rule-envelope",
+      "scope": "stateless-caller-wrapper",
+      "capabilities": {
+        "fallback_composition": {
+          "status": "tested",
+          "evidence": "generated system/developer message contains the canonical SKILL.md and reference verbatim"
+        },
+        "user_message_preserved": {
+          "status": "tested",
+          "evidence": "explicit user message, including a named Skill, is copied byte-for-byte"
+        },
+        "phase_change_instruction": {
+          "status": "tested",
+          "evidence": "the verbatim shared reference loaded into the envelope instructs phase re-evaluation; model compliance was not run"
+        },
+        "stateless_lifecycle": {
+          "status": "tested",
+          "evidence": "fallback compose writes no files in a temp working directory and is repeatable; fallback status documents disable and rollback without persistent state"
+        },
+        "minimal_skill_selection": {
+          "status": "not_run",
+          "reason": "no API model call was made"
+        },
+        "model_behavior": {
+          "status": "not_run",
+          "reason": "no API model call was made"
+        },
+        "activation_accuracy": {
+          "status": "not_run",
+          "reason": "no model behavior sample exists"
+        },
+        "context_overhead": {
+          "status": "not_run",
+          "reason": "message structure is known but provider tokenization was not run"
+        },
+        "latency_overhead": {
+          "status": "not_run",
+          "reason": "no provider latency was measured"
+        },
+        "roi": {
+          "status": "not_run",
+          "reason": "no controlled outcome or cost measurements exist"
+        }
+      }
+    }
+  },
+  "hosts": {
+    "codex": {
+      "status": "tested",
+      "adapter": "scripts/value-gated-activation-host-adapter.mjs"
+    },
+    "opencode": {
+      "status": "untested",
+      "adapter": "none in this repository"
+    },
+    "omp": {
+      "status": "untested",
+      "adapter": "none in this repository"
+    },
+    "orca": {
+      "status": "untested",
+      "adapter": "none in this repository"
+    },
+    "claude_code": {
+      "status": "untested",
+      "adapter": "none in this repository"
+    }
+  }
+}

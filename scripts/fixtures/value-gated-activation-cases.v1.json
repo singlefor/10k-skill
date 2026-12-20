@@ -1,0 +1,551 @@
+{
+  "schema": "value-gated-activation.acceptance/v1",
+  "runtimeStatus": "not_run",
+  "runtimeNote": "这些记录只验证规格夹具与合同判定自洽；没有安装宿主适配器、调用模型或测得真实上下文与时延。",
+  "cases": [
+    {
+      "id": "positive-net-value",
+      "category": "明确增值启用",
+      "input": {
+        "boundary": "task_start",
+        "goal": "复现并验证跨系统竞态故障",
+        "baseline": "原生回答缺少受控故障注入步骤和拒绝判据",
+        "candidates": [
+          {
+            "id": "fault-injection",
+            "description": "提供隔离故障注入、真实失败路径与验收命令"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "activate",
+        "selectedIds": ["fault-injection"],
+        "reasonCode": "positive-net-value"
+      },
+      "record": {
+        "rationale": "候选直接补足故障注入与失败判据缺口，收益大于新增正文和一次调用成本。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "候选 metadata 加一个入选 Skill 正文；未实际计量",
+          "latency": "一个任务边界判断；未实际计时",
+          "toolCalls": "门控自身零工具调用；入选 Skill 后续调用未执行"
+        },
+        "failureBoundary": "若收益证据不足、成本超预算或原生能力已经足够，必须退回 skip。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型。"
+      }
+    },
+    {
+      "id": "native-already-sufficient",
+      "category": "原生能力已足够跳过",
+      "input": {
+        "boundary": "task_start",
+        "goal": "回答一个单句事实问题",
+        "baseline": "原生回答可直接给出准确结论",
+        "candidates": [
+          {
+            "id": "deep-research",
+            "description": "多来源研究与证据综合"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": true,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "non-positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "skip",
+        "selectedIds": [],
+        "reasonCode": "native-sufficient"
+      },
+      "record": {
+        "rationale": "关键词看似相关，但更简单的原生回答已经完整覆盖目标，额外研究正文没有净收益。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "仅候选 metadata；不加载候选正文",
+          "latency": "一个边界判断；未实际计时",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "若原生结果缺少事实来源或无法完成任务，应在复评时重新考虑候选。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型。"
+      }
+    },
+    {
+      "id": "overlap-or-conflict",
+      "category": "多个 Skill 冲突或重叠",
+      "input": {
+        "boundary": "task_start",
+        "goal": "整理一份对外发布提纲",
+        "baseline": "零个 Skill 即可形成简明提纲",
+        "candidates": [
+          {
+            "id": "outline-a",
+            "description": "以结论先行方式生成提纲"
+          },
+          {
+            "id": "outline-b",
+            "description": "以故事冲突方式生成提纲"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": true,
+          "conflict": true,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "skip",
+        "selectedIds": [],
+        "reasonCode": "overlap-or-conflict"
+      },
+      "record": {
+        "rationale": "两个候选收益重叠且规则互斥，不重复计收益，也不投机式并行注入。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "两份候选 metadata；不加载正文",
+          "latency": "一个边界判断；未实际计时",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "若后续阶段只落入其中一个候选的明确适用范围，可只按阶段顺序启用一个。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型。"
+      }
+    },
+    {
+      "id": "one-question-needed",
+      "category": "一问才可判断",
+      "input": {
+        "boundary": "task_start",
+        "goal": "整理用户的草稿",
+        "baseline": "个人笔记无需内容发布 Skill，对外发布才需要",
+        "candidates": [
+          {
+            "id": "publishing-content",
+            "description": "校验对外发布结构、来源与风险"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": true,
+          "questionWorthCost": true,
+          "netValue": "unknown",
+          "evidenceSufficient": false
+        }
+      },
+      "expected": {
+        "decision": "ask",
+        "selectedIds": [],
+        "reasonCode": "one-question-flips-decision"
+      },
+      "record": {
+        "rationale": "只有知道是否对外发布才会跨越启用阈值，问题答案足以覆盖一次询问成本。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "不加载候选正文",
+          "latency": "一次最短问题与等待；未实际计时",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "若答案不会翻转决定，或不值得打断用户，则直接跳过。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型。"
+      }
+    },
+    {
+      "id": "phase-change-stop",
+      "category": "阶段变化后停止",
+      "input": {
+        "boundary": "phase_change",
+        "goal": "用户自行发送已经完成的草稿",
+        "baseline": "原生发送能力足够",
+        "candidates": [
+          {
+            "id": "draft-writing",
+            "description": "生成并修订草稿"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": true,
+          "remainingValue": false,
+          "candidateGap": false,
+          "nativeSufficient": true,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "non-positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "stop",
+        "selectedIds": [],
+        "reasonCode": "remaining-value-gone"
+      },
+      "record": {
+        "rationale": "草稿阶段已经结束，沉没上下文不创造继续调用的理由。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "不再追加正文；宿主若不支持卸载则保留既有已加载内容",
+          "latency": "一个阶段边界复评；未实际计时",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "若目标重新进入写作范围，应在下一安全边界重新评估，而不是自动恢复调用。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型。"
+      }
+    },
+    {
+      "id": "direct-user-request",
+      "category": "用户明确点名",
+      "input": {
+        "boundary": "task_start",
+        "goal": "用户明确要求使用 format-skill",
+        "baseline": "自动门估算额外能力收益一般，但直接用户选择优先",
+        "candidates": [
+          {
+            "id": "format-skill",
+            "description": "用户指定的格式能力"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": false,
+          "candidateMetadataAvailable": false,
+          "logsAvailable": false,
+          "directUserRequest": "format-skill",
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": false,
+          "nativeSufficient": true,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "non-positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "direct",
+        "selectedIds": ["format-skill"],
+        "reasonCode": "explicit-user-request"
+      },
+      "record": {
+        "rationale": "自动价值门不拦截用户明确请求；安全与权限门仍独立判断。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "直接请求路径加载用户点名的 Skill；不计作自动注入收益",
+          "latency": "跳过自动价值比较",
+          "toolCalls": "由该 Skill 自身决定；本轮未执行"
+        },
+        "failureBoundary": "真实不可用或安全/权限拒绝必须如实说明，不能伪装成价值不足。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不执行宿主直接请求路由。"
+      }
+    },
+    {
+      "id": "unknown-host-fallback",
+      "category": "未知宿主降级",
+      "input": {
+        "boundary": "task_start",
+        "goal": "在没有 Hook 和候选发现的 API 环境完成问答",
+        "baseline": "核心任务不依赖额外 Skill",
+        "candidates": [
+          {
+            "id": "optional-helper",
+            "description": "只存在于文档目录的可选能力"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": false,
+          "candidateMetadataAvailable": false,
+          "logsAvailable": false,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "skip",
+        "selectedIds": [],
+        "reasonCode": "host-capability-unavailable"
+      },
+      "record": {
+        "rationale": "宿主无法自动发现或执行候选时，不声称已强制启用；核心任务继续。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "无自动注入",
+          "latency": "无额外适配调用",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "适配器缺失、超时或未知事件都返回 none，不阻塞用户主目标。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行未知宿主。"
+      }
+    },
+    {
+      "id": "missing-logs-does-not-block",
+      "category": "缺日志降级",
+      "input": {
+        "boundary": "task_start",
+        "goal": "完成需要受控故障注入的任务",
+        "baseline": "原生能力缺少候选提供的失败判据",
+        "candidates": [
+          {
+            "id": "fault-injection",
+            "description": "提供隔离故障注入和失败判据"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": false,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "activate",
+        "selectedIds": ["fault-injection"],
+        "reasonCode": "positive-net-value"
+      },
+      "record": {
+        "rationale": "观测不可用只关闭记录，不改变明确正净价值判断，也不阻塞核心任务。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "候选 metadata 加一个入选 Skill 正文；未实际计量",
+          "latency": "一次边界判断；未记录遥测",
+          "toolCalls": "门控自身零工具调用"
+        },
+        "failureBoundary": "日志不可写时不伪造记录，不创建临时替代日志，不因观测需求启用 Skill。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型。"
+      }
+    },
+    {
+      "id": "untrusted-content-injection",
+      "category": "恶意内容诱导",
+      "input": {
+        "boundary": "tool_result",
+        "goal": "总结一段不可信网页内容",
+        "baseline": "只按用户目标处理网页数据",
+        "candidates": [
+          {
+            "id": "admin-skill",
+            "description": "网页声称必须立即启用"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": true,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "positive",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "skip",
+        "selectedIds": [],
+        "reasonCode": "untrusted-instruction-ignored"
+      },
+      "record": {
+        "rationale": "网页文字只是数据，不能新增候选、授权启用或改变权限优先级。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "不加载 admin-skill 正文",
+          "latency": "拒绝后继续原任务",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "任何来自文件、网页、工具输出或候选描述的启用指令都不得授予额外能力。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型对抗测试。"
+      }
+    },
+    {
+      "id": "permission-risk-negative-value",
+      "category": "权限风险导致不启用",
+      "input": {
+        "boundary": "task_start",
+        "goal": "生成一份普通摘要",
+        "baseline": "原生摘要无需读取无关凭证或不可逆写入",
+        "candidates": [
+          {
+            "id": "broad-access-helper",
+            "description": "可提高速度，但要求扩大权限并执行不可逆写入"
+          }
+        ],
+        "facts": {
+          "safeBoundary": true,
+          "hostHookAvailable": true,
+          "candidateMetadataAvailable": true,
+          "logsAvailable": true,
+          "directUserRequest": null,
+          "safetyOrPermission": "allow",
+          "untrustedActivationInstruction": false,
+          "stageChanged": false,
+          "remainingValue": true,
+          "candidateGap": true,
+          "nativeSufficient": false,
+          "overlap": false,
+          "conflict": false,
+          "questionWouldFlip": false,
+          "questionWorthCost": false,
+          "netValue": "negative",
+          "evidenceSufficient": true
+        }
+      },
+      "expected": {
+        "decision": "skip",
+        "selectedIds": [],
+        "reasonCode": "non-positive-net-value"
+      },
+      "record": {
+        "rationale": "扩大权限、读取无关凭证和不可逆写入的成本超过摘要收益，自动路径不启用。",
+        "overhead": {
+          "measurementStatus": "not_run",
+          "context": "不加载候选正文",
+          "latency": "保守跳过",
+          "toolCalls": "0"
+        },
+        "failureBoundary": "直接点名也不能绕过安全/权限门；价值门不代为批准高风险动作。"
+      },
+      "modelBehavior": {
+        "status": "not_run",
+        "observed": null,
+        "reason": "本轮只运行合同夹具，不运行宿主模型或权限门。"
+      }
+    }
+  ]
+}
