@@ -35,9 +35,15 @@ const SKILL_FILE_RELATIVE = `${SKILL_RELATIVE}/SKILL.md`;
 const REFERENCE_RELATIVE = `${SKILL_RELATIVE}/references/activation-contract.md`;
 const SKILL_DIR = join(ROOT, SKILL_RELATIVE);
 const CAPABILITY_MATRIX = join(ROOT, "host-adapters/value-gated-activation/capability-matrix.v1.json");
+const VERSION_FILE = join(ROOT, "VERSION");
+const COMPATIBILITY_FILE = join(
+  ROOT,
+  "host-adapters/value-gated-activation/compatibility.v1.json",
+);
 
 export const CODEX_POINTER =
   "At task start, in each new conversation, and whenever the task phase, goal, available tools, or risk changes, consult and apply the shared `value-gated-activation` Skill before automatically introducing, extending, or switching an optional Skill. Its contract is authoritative; candidate descriptions are clues only. An explicit user-requested Skill follows its normal path; safety and permission gates remain independent. Earlier activation is not permission to keep extending. Do not announce a skipped gate or expose its internal decision record.";
+export const MANAGED_POINTER = CODEX_POINTER;
 
 const CODEX_PROFILE_CONTENT =
   `${CODEX_PROFILE_MARKER}\ndeveloper_instructions = ${JSON.stringify(CODEX_POINTER)}\n`;
@@ -431,11 +437,22 @@ function createManagedSkillLink(paths) {
   symlinkSync(realpathSync(SKILL_DIR), paths.skillLink, process.platform === "win32" ? "junction" : "dir");
 }
 
-export function codexGlobalEnable({ codexHome } = {}) {
-  const paths = codexGlobalPaths(codexHome);
-  const before = codexGlobalStatus({ codexHome: paths.codexHome });
-  if (before.agentsFile.status === "unmanaged") {
-    throw managedError(`拒绝修改未托管或损坏的 AGENTS.md 托管标记：${before.agentsFile.reason}`);
+function managedProjectionState({ appendPath, skillLink }) {
+  return {
+    appendFile: inspectGlobalAgents(appendPath),
+    skillLink: inspectGlobalSkillLink(skillLink),
+  };
+}
+
+function managedProjectionEnabled(state) {
+  return state.appendFile.status === "managed" && state.skillLink.status === "managed";
+}
+
+function enableManagedProjection(paths, before) {
+  if (before.appendFile.status === "unmanaged") {
+    throw managedError(
+      `拒绝修改未托管或损坏的 ${paths.appendLabel} 托管标记：${before.appendFile.reason}`,
+    );
   }
   if (
     before.skillLink.status === "unmanaged" ||
@@ -444,27 +461,25 @@ export function codexGlobalEnable({ codexHome } = {}) {
     throw managedError(`拒绝覆盖未托管的 Skill 路径：${paths.skillLink}`);
   }
   if (before.skillLink.status === "broken-managed") {
-    throw managedError("检测到本机制断链；请先执行 codex-global repair，拒绝静默替换");
+    throw managedError("检测到本机制断链；请先执行 repair，拒绝静默替换");
   }
-  if (before.enabled) {
+  if (managedProjectionEnabled(before)) {
     return {
       changed: false,
-      status: before,
       prechange: {
-        agentsSha256: before.agentsFile.fileSha256,
-        agentsBytes: before.agentsFile.bytes,
-        blockSha256: before.agentsFile.blockSha256,
+        agentsSha256: before.appendFile.fileSha256,
+        agentsBytes: before.appendFile.bytes,
+        blockSha256: before.appendFile.blockSha256,
         linkTarget: before.skillLink.target,
       },
     };
   }
-
   let original = null;
   let desired = null;
-  if (before.agentsFile.status !== "managed") {
-    original = currentFileState(paths.agentsPath);
-    if (before.agentsFile.status !== "absent" && original.hash !== before.agentsFile.fileSha256) {
-      throw managedError("AGENTS.md 在检查期间发生变化，拒绝写入");
+  if (before.appendFile.status !== "managed") {
+    original = currentFileState(paths.appendPath);
+    if (before.appendFile.status !== "absent" && original.hash !== before.appendFile.fileSha256) {
+      throw managedError(`${paths.appendLabel} 在检查期间发生变化，拒绝写入`);
     }
     const text = original.exists ? original.bytes.toString("utf8") : "";
     const leadingNewlines = text.length === 0 ? 0 : text.endsWith("\n") ? 1 : 2;
@@ -477,7 +492,10 @@ export function codexGlobalEnable({ codexHome } = {}) {
       createManagedSkillLink(paths);
       linkCreated = true;
     }
-    if (desired !== null) atomicReplaceFile(paths.agentsPath, desired, original);
+    if (desired !== null) {
+      mkdirSync(dirname(paths.appendPath), { recursive: true, mode: 0o700 });
+      atomicReplaceFile(paths.appendPath, desired, original);
+    }
   } catch (error) {
     if (linkCreated) {
       try {
@@ -490,31 +508,30 @@ export function codexGlobalEnable({ codexHome } = {}) {
     throw error;
   }
 
-  const status = codexGlobalStatus({ codexHome: paths.codexHome });
+  const after = managedProjectionState(paths);
   return {
     changed: true,
-    status,
     prechange: {
       agentsExisted: original ? original.exists : true,
-      agentsSha256: original ? (original.exists ? original.hash : null) : before.agentsFile.fileSha256,
+      agentsSha256: original ? (original.exists ? original.hash : null) : before.appendFile.fileSha256,
       agentsBytes: original
         ? (original.exists ? original.bytes.length : 0)
-        : before.agentsFile.bytes,
-      agentsMode: original ? (original.exists ? original.mode : null) : before.agentsFile.mode,
-      blockSha256: status.agentsFile.blockSha256,
-      linkTarget: status.skillLink.target,
+        : before.appendFile.bytes,
+      agentsMode: original ? (original.exists ? original.mode : null) : before.appendFile.mode,
+      blockSha256: after.appendFile.blockSha256,
+      linkTarget: after.skillLink.target,
     },
   };
 }
 
-export function codexGlobalRepair({ codexHome } = {}) {
-  const paths = codexGlobalPaths(codexHome);
-  const before = codexGlobalStatus({ codexHome: paths.codexHome });
-  if (before.agentsFile.status !== "managed") {
-    throw managedError("托管 AGENTS.md 标记不存在或损坏；repair 不负责新建或猜测归属");
+function repairManagedProjection(paths, before) {
+  if (before.appendFile.status !== "managed") {
+    throw managedError(
+      `托管 ${paths.appendLabel} 标记不存在或损坏；repair 不负责新建或猜测归属`,
+    );
   }
   if (before.skillLink.status === "managed") {
-    return { changed: false, repaired: false, status: before };
+    return { changed: false, repaired: false, previousTarget: null };
   }
   if (!["absent", "broken-managed"].includes(before.skillLink.status)) {
     throw managedError(`拒绝修复未托管或指向其他目标的 Skill 链接：${paths.skillLink}`);
@@ -547,15 +564,14 @@ export function codexGlobalRepair({ codexHome } = {}) {
     changed: true,
     repaired: true,
     previousTarget,
-    status: codexGlobalStatus({ codexHome: paths.codexHome }),
   };
 }
 
-export function codexGlobalDisable({ codexHome } = {}) {
-  const paths = codexGlobalPaths(codexHome);
-  const before = codexGlobalStatus({ codexHome: paths.codexHome });
-  if (before.agentsFile.status === "unmanaged") {
-    throw managedError(`拒绝修改未托管或损坏的 AGENTS.md 托管标记：${before.agentsFile.reason}`);
+function disableManagedProjection(paths, before) {
+  if (before.appendFile.status === "unmanaged") {
+    throw managedError(
+      `拒绝修改未托管或损坏的 ${paths.appendLabel} 托管标记：${before.appendFile.reason}`,
+    );
   }
   if (
     before.skillLink.status === "unmanaged" ||
@@ -566,16 +582,16 @@ export function codexGlobalDisable({ codexHome } = {}) {
 
   let originalText = null;
   let removedBlock = false;
-  if (before.agentsFile.status === "managed") {
-    const original = currentFileState(paths.agentsPath);
+  if (before.appendFile.status === "managed") {
+    const original = currentFileState(paths.appendPath);
     originalText = original.bytes.toString("utf8");
-    const leadingNewlines = before.agentsFile.leadingNewlines;
+    const leadingNewlines = before.appendFile.leadingNewlines;
     const expected = globalManagedBlock(leadingNewlines);
     const marker = `${globalBlockStart(leadingNewlines)}\n`;
     const markerIndex = originalText.indexOf(marker);
     const prefixEnd = markerIndex - leadingNewlines;
     const nextText = `${originalText.slice(0, prefixEnd)}${originalText.slice(markerIndex + expected.length)}`;
-    atomicReplaceFile(paths.agentsPath, nextText, original);
+    atomicReplaceFile(paths.appendPath, nextText, original);
     removedBlock = true;
   }
 
@@ -591,8 +607,8 @@ export function codexGlobalDisable({ codexHome } = {}) {
     } catch (error) {
       if (removedBlock) {
         try {
-          const restored = currentFileState(paths.agentsPath);
-          atomicReplaceFile(paths.agentsPath, originalText, restored);
+          const restored = currentFileState(paths.appendPath);
+          atomicReplaceFile(paths.appendPath, originalText, restored);
         } catch {
           // 恢复失败时由调用方以 status/rollback 继续收敛，不伪造全部回滚成功。
         }
@@ -604,13 +620,154 @@ export function codexGlobalDisable({ codexHome } = {}) {
   return {
     changed: removedBlock || removedLink,
     removed: { managedBlock: removedBlock, skillLink: removedLink },
+  };
+}
+
+export function codexGlobalEnable({ codexHome } = {}) {
+  const paths = codexGlobalPaths(codexHome);
+  const before = codexGlobalStatus({ codexHome: paths.codexHome });
+  const outcome = enableManagedProjection(
+    { ...paths, appendPath: paths.agentsPath, appendLabel: "AGENTS.md" },
+    {
+      appendFile: before.agentsFile,
+      skillLink: before.skillLink,
+    },
+  );
+  return {
+    ...outcome,
     status: codexGlobalStatus({ codexHome: paths.codexHome }),
   };
+}
+
+export function codexGlobalRepair({ codexHome } = {}) {
+  const paths = codexGlobalPaths(codexHome);
+  const before = codexGlobalStatus({ codexHome: paths.codexHome });
+  const outcome = repairManagedProjection(
+    { ...paths, appendPath: paths.agentsPath, appendLabel: "AGENTS.md" },
+    { appendFile: before.agentsFile, skillLink: before.skillLink },
+  );
+  return { ...outcome, status: codexGlobalStatus({ codexHome: paths.codexHome }) };
+}
+
+export function codexGlobalDisable({ codexHome } = {}) {
+  const paths = codexGlobalPaths(codexHome);
+  const before = codexGlobalStatus({ codexHome: paths.codexHome });
+  const outcome = disableManagedProjection(
+    { ...paths, appendPath: paths.agentsPath, appendLabel: "AGENTS.md" },
+    { appendFile: before.agentsFile, skillLink: before.skillLink },
+  );
+  return { ...outcome, status: codexGlobalStatus({ codexHome: paths.codexHome }) };
 }
 
 export function codexGlobalRollback({ codexHome } = {}) {
   const result = codexGlobalDisable({ codexHome });
   return { ...result, action: "rollback" };
+}
+
+const OMP_PROFILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+function ompProfilePaths({ home, profile, agentDir } = {}) {
+  let resolvedAgentDir;
+  let resolvedHome = null;
+  let resolvedProfile = null;
+  if (typeof agentDir === "string" && agentDir.trim()) {
+    if (home !== undefined || profile !== undefined) {
+      throw new Error("--agent-dir 不能与 --home/--profile 同时使用");
+    }
+    const candidate = resolve(agentDir);
+    const stat = lstatIfExists(candidate);
+    if (!stat || stat.isSymbolicLink() || !stat.isDirectory()) {
+      throw managedError(`显式 --agent-dir 必须是已存在的真实目录（非符号链接）：${candidate}`);
+    }
+    resolvedAgentDir = realpathSync(candidate);
+  } else {
+    if (typeof home !== "string" || !home.trim()) {
+      throw new Error("omp-profile 需要 --home <隔离临时 HOME> 与 --profile <name>，或显式 --agent-dir <path>");
+    }
+    const profileName = typeof profile === "string" ? profile.trim() : "";
+    if (!OMP_PROFILE_NAME_RE.test(profileName)) {
+      throw new Error("--profile 必须是 1-64 位字母、数字、点、下划线或连字符");
+    }
+    resolvedHome = assertIsolatedHome(home);
+    resolvedProfile = profileName;
+    assertSafeDirectories(resolvedHome, [
+      ".omp",
+      ".omp/profiles",
+      `.omp/profiles/${profileName}`,
+      `.omp/profiles/${profileName}/agent`,
+      `.omp/profiles/${profileName}/agent/skills`,
+    ]);
+    resolvedAgentDir = join(resolvedHome, ".omp", "profiles", profileName, "agent");
+  }
+  const skillsDir = join(resolvedAgentDir, "skills");
+  return {
+    home: resolvedHome,
+    profile: resolvedProfile,
+    agentDir: resolvedAgentDir,
+    appendPath: join(resolvedAgentDir, "APPEND_SYSTEM.md"),
+    appendLabel: "APPEND_SYSTEM.md",
+    skillsDir,
+    skillLink: join(skillsDir, PROFILE_NAME),
+  };
+}
+
+function ompStatusForPaths(paths) {
+  const state = managedProjectionState(paths);
+  return {
+    agentDir: paths.agentDir,
+    appendFile: state.appendFile,
+    skillLink: state.skillLink,
+    enabled: managedProjectionEnabled(state),
+    scope: "new-omp-sessions-using-this-profile-agent-dir",
+  };
+}
+
+export function ompProfileStatus({ home, profile, agentDir } = {}) {
+  return ompStatusForPaths(ompProfilePaths({ home, profile, agentDir }));
+}
+
+export function ompProfileEnable({ home, profile, agentDir } = {}) {
+  const paths = ompProfilePaths({ home, profile, agentDir });
+  const before = ompStatusForPaths(paths);
+  const outcome = enableManagedProjection(paths, {
+    appendFile: before.appendFile,
+    skillLink: before.skillLink,
+  });
+  return {
+    ...outcome,
+    status: ompStatusForPaths(paths),
+  };
+}
+
+export function ompProfileRepair({ home, profile, agentDir } = {}) {
+  const paths = ompProfilePaths({ home, profile, agentDir });
+  const before = ompStatusForPaths(paths);
+  const outcome = repairManagedProjection(paths, {
+    appendFile: before.appendFile,
+    skillLink: before.skillLink,
+  });
+  return { ...outcome, status: ompStatusForPaths(paths) };
+}
+
+export function ompProfileDisable({ home, profile, agentDir } = {}) {
+  const paths = ompProfilePaths({ home, profile, agentDir });
+  const before = ompStatusForPaths(paths);
+  const outcome = disableManagedProjection(paths, {
+    appendFile: before.appendFile,
+    skillLink: before.skillLink,
+  });
+  return { ...outcome, status: ompStatusForPaths(paths) };
+}
+
+export function ompProfileRollback({ home, profile, agentDir } = {}) {
+  const result = ompProfileDisable({ home, profile, agentDir });
+  return { ...result, action: "rollback" };
+}
+
+export function projectVersionInfo() {
+  const version = readFileSync(VERSION_FILE, "utf8").trim();
+  const compatibility = JSON.parse(readFileSync(COMPATIBILITY_FILE, "utf8"));
+  return { version, compatibility };
 }
 
 function isolatedEnvironment(home) {
@@ -722,6 +879,10 @@ function main(argv) {
       printJson(JSON.parse(readFileSync(CAPABILITY_MATRIX, "utf8")));
       return 0;
     }
+    if (command === "version") {
+      printJson(projectVersionInfo());
+      return 0;
+    }
     if (command === "codex") {
       const options = parseOptions(rest);
       if (action === "launch") {
@@ -757,6 +918,28 @@ function main(argv) {
       printJson(actions[action]({ codexHome }));
       return 0;
     }
+    if (command === "omp-profile") {
+      const options = parseOptions(rest);
+      const actions = {
+        status: ompProfileStatus,
+        install: ompProfileEnable,
+        enable: ompProfileEnable,
+        repair: ompProfileRepair,
+        disable: ompProfileDisable,
+        rollback: ompProfileRollback,
+      };
+      if (!actions[action]) {
+        throw new Error("omp-profile 动作必须是 status、install、enable、repair、disable 或 rollback");
+      }
+      printJson(
+        actions[action]({
+          home: options.home,
+          profile: options.profile,
+          agentDir: options["agent-dir"],
+        }),
+      );
+      return 0;
+    }
     if (command === "fallback" && action === "compose") {
       const options = parseOptions(rest);
       if (!options.input) throw new Error("fallback compose 需要 --input <json-file|->");
@@ -774,7 +957,7 @@ function main(argv) {
       return 0;
     }
     throw new Error(
-      "用法：matrix | codex <status|enable|disable|rollback|launch> | codex-global <status|install|enable|repair|disable|rollback> [--codex-home <path>] | fallback <compose|status>",
+      "用法：version | matrix | codex <status|enable|disable|rollback|launch> | codex-global <status|install|enable|repair|disable|rollback> [--codex-home <path>] | omp-profile <status|install|enable|repair|disable|rollback> [--home <isolated-home> --profile <name> | --agent-dir <path>] | fallback <compose|status>",
     );
   } catch (error) {
     process.stderr.write(`${JSON.stringify({ ok: false, code: error.code ?? "adapter-error", message: error.message })}\n`);

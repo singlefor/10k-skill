@@ -30,7 +30,13 @@ import {
   codexStatus,
   composeFallback,
   CODEX_POINTER,
+  ompProfileDisable,
+  ompProfileEnable,
+  ompProfileRepair,
+  ompProfileRollback,
+  ompProfileStatus,
 } from "./value-gated-activation-host-adapter.mjs";
+import { ompVersion, probeOmpHost } from "./probe-omp-host.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const ADAPTER = join(ROOT, "scripts/value-gated-activation-host-adapter.mjs");
@@ -38,6 +44,7 @@ const SKILL_DIR = join(ROOT, "shared-skills/value-gated-activation");
 const SKILL_FILE = join(SKILL_DIR, "SKILL.md");
 const REFERENCE_FILE = join(SKILL_DIR, "references/activation-contract.md");
 const CODEX_AVAILABLE = spawnSync("codex", ["--version"], { encoding: "utf8", timeout: 10_000 }).status === 0;
+const OMP_AVAILABLE = Boolean(ompVersion());
 
 function sandbox(t) {
   const home = mkdtempSync(join(tmpdir(), "host-adapter-home-"));
@@ -400,11 +407,123 @@ test("fallback 状态声明无持久化启停并可重复组合", (t) => {
   assert.deepEqual(readdirSync(cwd), []);
 });
 
-test("能力矩阵只把实际接线标为 tested，模型与开销保持 not_run", () => {
+test("OMP 隔离 profile 安装幂等、冲突拒绝、断链修复与回滚", (t) => {
+  assert.throws(
+    () => ompProfileEnable({ home: process.env.HOME, profile: "probe" }),
+    /临时目录|isolated|temp/i,
+  );
+
+  const home = sandbox(t);
+  const agentDir = join(home, ".omp/profiles/probe/agent");
+  mkdirSync(agentDir, { recursive: true });
+  const appendPath = join(agentDir, "APPEND_SYSTEM.md");
+  const original = "# user OMP append\nKEEP_OMP_USER_TEXT\n";
+  writeFileSync(appendPath, original);
+
+  const first = ompProfileEnable({ home, profile: "probe" });
+  assert.equal(first.changed, true);
+  assert.equal(first.status.enabled, true);
+  const linkPath = join(agentDir, "skills/value-gated-activation");
+  assert.equal(readlinkSync(linkPath), realpathSync(SKILL_DIR));
+  const afterEnable = readFileSync(appendPath, "utf8");
+  assert.ok(afterEnable.startsWith(original));
+  assert.ok(afterEnable.includes(CODEX_POINTER));
+
+  const second = ompProfileEnable({ home, profile: "probe" });
+  assert.equal(second.changed, false);
+  assert.equal(readFileSync(appendPath, "utf8"), afterEnable);
+  assert.equal(ompProfileStatus({ home, profile: "probe" }).enabled, true);
+
+  unlinkSync(linkPath);
+  symlinkSync(join(home, "moved/shared-skills/value-gated-activation"), linkPath, "dir");
+  assert.equal(
+    ompProfileStatus({ home, profile: "probe" }).skillLink.status,
+    "broken-managed",
+  );
+  const repaired = ompProfileRepair({ home, profile: "probe" });
+  assert.equal(repaired.changed, true);
+  assert.equal(realpathSync(linkPath), realpathSync(SKILL_DIR));
+  assert.equal(ompProfileRepair({ home, profile: "probe" }).changed, false);
+
+  const rolledBack = ompProfileRollback({ home, profile: "probe" });
+  assert.equal(rolledBack.changed, true);
+  assert.equal(rolledBack.status.enabled, false);
+  assert.equal(readFileSync(appendPath, "utf8"), original);
+  assert.equal(existsSync(linkPath), false);
+  assert.equal(ompProfileRollback({ home, profile: "probe" }).changed, false);
+
+  const wrongHome = sandbox(t);
+  const wrongAgent = join(wrongHome, ".omp/profiles/probe/agent");
+  const wrongAppend = join(wrongAgent, "APPEND_SYSTEM.md");
+  mkdirSync(join(wrongAgent, "skills"), { recursive: true });
+  writeFileSync(wrongAppend, "USER_OMP_UNCHANGED\n");
+  const wrongTarget = join(wrongHome, "wrong-target");
+  mkdirSync(wrongTarget);
+  const wrongLink = join(wrongAgent, "skills/value-gated-activation");
+  symlinkSync(wrongTarget, wrongLink, "dir");
+  assert.throws(() => ompProfileEnable({ home: wrongHome, profile: "probe" }), /未托管|覆盖/);
+  assert.equal(readFileSync(wrongAppend, "utf8"), "USER_OMP_UNCHANGED\n");
+  assert.equal(readlinkSync(wrongLink), wrongTarget);
+  assert.throws(() => ompProfileDisable({ home: wrongHome, profile: "probe" }), /未托管|拒绝/);
+  assert.equal(readFileSync(wrongAppend, "utf8"), "USER_OMP_UNCHANGED\n");
+
+  const markerHome = sandbox(t);
+  const markerAgent = join(markerHome, ".omp/profiles/probe/agent");
+  mkdirSync(markerAgent, { recursive: true });
+  const malformed =
+    "# >>> value-gated-activation managed block v1 leading-newlines=1 >>>\nBROKEN\n";
+  writeFileSync(join(markerAgent, "APPEND_SYSTEM.md"), malformed);
+  assert.equal(
+    ompProfileStatus({ home: markerHome, profile: "probe" }).appendFile.status,
+    "unmanaged",
+  );
+  assert.throws(
+    () => ompProfileEnable({ home: markerHome, profile: "probe" }),
+    /未托管|损坏/,
+  );
+  assert.throws(
+    () => ompProfileDisable({ home: markerHome, profile: "probe" }),
+    /未托管|损坏/,
+  );
+  assert.equal(readFileSync(join(markerAgent, "APPEND_SYSTEM.md"), "utf8"), malformed);
+
+  const explicitDir = join(sandbox(t), "existing-agent");
+  mkdirSync(explicitDir);
+  const explicitEnabled = ompProfileEnable({ agentDir: explicitDir });
+  assert.equal(explicitEnabled.status.enabled, true);
+  assert.equal(ompProfileStatus({ agentDir: explicitDir }).enabled, true);
+  ompProfileRollback({ agentDir: explicitDir });
+  assert.throws(
+    () => ompProfileEnable({ agentDir: join(explicitDir, "missing-agent") }),
+    /已存在|真实目录/,
+  );
+});
+
+test(
+  "OMP 真实隔离 RPC 探针验证薄指针、Skill 发现、禁用与回滚",
+  { skip: !OMP_AVAILABLE },
+  async () => {
+    const result = await probeOmpHost({ timeoutMs: 25_000 });
+    assert.equal(result.ok, true, JSON.stringify(result));
+    assert.equal(result.skipped, false);
+    assert.equal(result.modelPromptSent, false);
+    for (const [name, value] of Object.entries(result.checks.enabled)) {
+      assert.equal(value, true, `enabled.${name}`);
+    }
+    for (const [name, value] of Object.entries(result.checks.disabled)) {
+      assert.equal(value, true, `disabled.${name}`);
+    }
+  },
+);
+
+test("能力矩阵只把实际接线标为 tested，未实测边界保持明确", () => {
   const matrix = JSON.parse(
     readFileSync(join(ROOT, "host-adapters/value-gated-activation/capability-matrix.v1.json"), "utf8"),
   );
   assert.equal(matrix.defaultState, "disabled");
+  assert.equal(matrix.modelEvidence.arms.baseline.runs, 12);
+  assert.equal(matrix.modelEvidence.arms.gated.runs, 12);
+  assert.equal(matrix.modelEvidence.arms.gated.blockingFailures, 0);
   for (const key of [
     "rule_injection",
     "skill_discovery",
@@ -421,6 +540,39 @@ test("能力矩阵只把实际接线标为 tested，模型与开销保持 not_ru
     assert.equal(matrix.adapters.codex.capabilities[key].status, "tested");
   }
   for (const key of [
+    "model_behavior",
+    "activation_accuracy",
+    "context_overhead",
+    "latency_overhead",
+  ]) {
+    assert.equal(matrix.adapters.codex.capabilities[key].status, "tested");
+  }
+  assert.equal(matrix.adapters.codex.capabilities.minimal_skill_selection.status, "not_run");
+  assert.equal(matrix.adapters.codex.capabilities.roi.status, "inconclusive");
+
+  for (const key of [
+    "rule_injection",
+    "skill_discovery",
+    "disable",
+    "rollback",
+    "idempotent_enable",
+    "isolated_home_guard",
+    "broken_link_repair",
+  ]) {
+    assert.equal(matrix.adapters.omp_profile.capabilities[key].status, "tested");
+  }
+  for (const key of [
+    "explicit_request_preserved",
+    "model_behavior",
+    "activation_accuracy",
+    "context_overhead",
+    "latency_overhead",
+    "roi",
+  ]) {
+    assert.equal(matrix.adapters.omp_profile.capabilities[key].status, "not_run");
+  }
+
+  for (const key of [
     "fallback_composition",
     "user_message_preserved",
     "phase_change_instruction",
@@ -436,12 +588,59 @@ test("能力矩阵只把实际接线标为 tested，模型与开销保持 not_ru
     "latency_overhead",
     "roi",
   ]) {
-    assert.equal(matrix.adapters.codex.capabilities[key].status, "not_run");
     assert.equal(matrix.adapters.generic_api.capabilities[key].status, "not_run");
   }
+  assert.equal(matrix.adapters.opencode.capabilities.skill_discovery.status, "tested");
+  for (const key of [
+    "rule_injection",
+    "disable",
+    "rollback",
+    "explicit_request_preserved",
+    "model_behavior",
+    "roi",
+  ]) {
+    assert.equal(matrix.adapters.opencode.capabilities[key].status, "not_run");
+  }
   assert.equal(matrix.hosts.codex.status, "tested");
-  for (const host of ["opencode", "omp", "orca", "claude_code"]) {
+  assert.equal(matrix.hosts.omp.status, "tested");
+  assert.match(matrix.hosts.omp.adapter, /omp-profile/);
+  assert.match(matrix.hosts.omp.probe, /probe-omp-host\.mjs/);
+  assert.equal(matrix.hosts.opencode.status, "untested");
+  assert.match(matrix.hosts.opencode.probeInstructions, /README/);
+  for (const host of ["orca", "claude_code"]) {
     assert.equal(matrix.hosts[host].status, "untested");
     assert.equal(matrix.hosts[host].adapter, "none in this repository");
+    assert.ok(matrix.hosts[host].reason);
   }
+});
+
+test("项目版本、兼容锁定、CLI 输出与变更日志保持一致", () => {
+  const version = readFileSync(join(ROOT, "VERSION"), "utf8").trim();
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  const compatibility = JSON.parse(
+    readFileSync(
+      join(ROOT, "host-adapters/value-gated-activation/compatibility.v1.json"),
+      "utf8",
+    ),
+  );
+  assert.equal(compatibility.projectVersion, version);
+  assert.equal(compatibility.status, "pre_1_0");
+  assert.equal(
+    compatibility.contracts.evidenceEnvelope,
+    "10k-skill.evidence-envelope/v1",
+  );
+  assert.equal(compatibility.verifiedHosts.codex.status, "tested");
+  assert.equal(compatibility.verifiedHosts.omp.status, "tested");
+  assert.equal(compatibility.verifiedHosts.opencode.status, "untested");
+  assert.equal(compatibility.verifiedHosts.orca.status, "untested");
+  assert.equal(compatibility.verifiedHosts.claude_code.status, "untested");
+
+  const cli = runAdapter(["version"]);
+  assert.equal(cli.status, 0, cli.stderr);
+  const info = JSON.parse(cli.stdout);
+  assert.equal(info.version, version);
+  assert.equal(info.compatibility.projectVersion, version);
+
+  const changelog = readFileSync(join(ROOT, "CHANGELOG.md"), "utf8");
+  assert.ok(changelog.includes(`## [${version}]`));
 });

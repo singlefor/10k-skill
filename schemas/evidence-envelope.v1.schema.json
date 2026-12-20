@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/singlefor/10k-skill/schemas/evidence-envelope.v1.schema.json",
+  "title": "10K Skill Evidence Envelope v1",
+  "description": "Language-neutral machine-readable envelope for a decision or verification result. Structural schema only; scripts/evidence-envelope.mjs and scripts/evidence_envelope.py enforce cross-field pass/not-run invariants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "envelopeId",
+    "createdAt",
+    "producer",
+    "subject",
+    "host",
+    "input",
+    "command",
+    "environment",
+    "checks",
+    "result"
+  ],
+  "properties": {
+    "schema": {
+      "const": "10k-skill.evidence-envelope/v1"
+    },
+    "envelopeId": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "createdAt": {
+      "$ref": "#/$defs/isoDate"
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "version": { "$ref": "#/$defs/nonEmptyString" }
+      }
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "id", "ruleVersion", "ruleSha256"],
+      "properties": {
+        "kind": { "enum": ["decision", "verification"] },
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "ruleVersion": { "$ref": "#/$defs/nonEmptyString" },
+        "ruleSha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "isolation", "network"],
+      "properties": {
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "version": {
+          "type": ["string", "null"]
+        },
+        "isolation": {
+          "enum": ["temp-home", "temp-profile", "stateless", "none", "unknown"]
+        },
+        "network": {
+          "enum": ["denied", "loopback", "not_used", "unknown"]
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "sha256"],
+      "properties": {
+        "summary": { "$ref": "#/$defs/nonEmptyString" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["argv", "cwd", "env"],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/nonEmptyString" }
+        },
+        "cwd": { "$ref": "#/$defs/nonEmptyString" },
+        "env": { "$ref": "#/$defs/scalarObject" }
+      }
+    },
+    "environment": { "$ref": "#/$defs/scalarObject" },
+    "checks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/check" }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "summary", "notRunReason"],
+      "properties": {
+        "status": {
+          "enum": ["pass", "fail", "inconclusive", "not_run", "blocked"]
+        },
+        "summary": { "$ref": "#/$defs/nonEmptyString" },
+        "notRunReason": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "$ref": "#/$defs/nonEmptyString" },
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "mediaType": { "type": "string" }
+        }
+      }
+    },
+    "rollback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["command", "verified"],
+      "properties": {
+        "command": { "type": ["string", "null"] },
+        "verified": { "type": ["boolean", "null"] }
+      }
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "isoDate": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})$"
+    },
+    "scalarObject": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["string", "number", "boolean"]
+      }
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "expect",
+        "status",
+        "executed",
+        "exitCode",
+        "startedAt",
+        "finishedAt",
+        "durationMs",
+        "stdoutSha256",
+        "stderrSha256"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/nonEmptyString" },
+        "expect": { "enum": ["success", "rejection"] },
+        "status": { "enum": ["pass", "fail", "not_run"] },
+        "executed": { "type": "boolean" },
+        "exitCode": { "type": ["integer", "null"] },
+        "startedAt": {
+          "oneOf": [{ "$ref": "#/$defs/isoDate" }, { "type": "null" }]
+        },
+        "finishedAt": {
+          "oneOf": [{ "$ref": "#/$defs/isoDate" }, { "type": "null" }]
+        },
+        "durationMs": { "type": ["number", "null"], "minimum": 0 },
+        "stdoutSha256": {
+          "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }]
+        },
+        "stderrSha256": {
+          "oneOf": [{ "$ref": "#/$defs/sha256" }, { "type": "null" }]
+        }
+      }
+    }
+  }
+}

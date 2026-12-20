@@ -112,6 +112,20 @@ test("双语入口、MIT 许可与本地文档链接完整", () => {
   const chinese = readFileSync(join(ROOT, "README.zh-CN.md"), "utf8");
   assert.ok(english.includes("[简体中文](README.zh-CN.md)"));
   assert.ok(chinese.includes("[English](README.md)"));
+  assert.ok(english.includes("10K = unlimited"));
+  assert.ok(english.includes("not a measured performance multiplier"));
+  assert.ok(chinese.includes("10K = 无限"));
+  assert.ok(chinese.includes("不是实测性能倍率"));
+  assert.ok(english.includes("Implemented and verified"));
+  assert.ok(english.includes("Implemented, measurement pending"));
+  assert.ok(english.includes("Planned"));
+  assert.ok(chinese.includes("已实现且已验证"));
+  assert.ok(chinese.includes("已实现待实测"));
+  assert.ok(chinese.includes("规划中"));
+  assert.ok(english.includes("docs/model-evidence.md"));
+  assert.ok(chinese.includes("docs/model-evidence.zh-CN.md"));
+  assert.ok(english.includes("docs/maintenance.md"));
+  assert.ok(chinese.includes("docs/maintenance.zh-CN.md"));
   assert.match(english, /## License[\s\S]*MIT[\s\S]*\[LICENSE\]\(LICENSE\)/);
   assert.match(chinese, /## 许可[\s\S]*MIT[\s\S]*\[LICENSE\]\(LICENSE\)/);
   for (const [name, text] of [

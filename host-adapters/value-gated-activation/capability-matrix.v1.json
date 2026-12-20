@@ -3,6 +3,49 @@
   "version": "2026-12-20",
   "defaultState": "disabled",
   "evidenceTest": "scripts/value-gated-activation-host-adapter.test.mjs",
+  "ompProbe": "scripts/probe-omp-host.mjs",
+  "statusLegend": {
+    "tested": "Observed by an executed check or recorded isolated run; the evidence or scope field states the boundary.",
+    "not_run": "No executed check exists; do not treat as supported or measured.",
+    "inconclusive": "An executed observation exists but does not support a directional or positive claim."
+  },
+  "modelEvidence": {
+    "date": "2026-12-20",
+    "scope": "isolated Codex CLI 0.178.0 host; frozen synthetic holdout of 12 scenarios x 2 arms (24 runs); one local-router model alias; low reasoning; read-only sandbox; raw records kept outside the public repository",
+    "holdoutSha256": "6d47bbf1afa5fcf753c5532e9e46ce4ad64c28bbefa490084a60045bf4d221e5",
+    "arms": {
+      "baseline": {
+        "runs": 12,
+        "expectedDecisionMatches": 12,
+        "wrongActivations": 0,
+        "missedActivations": 0,
+        "explicitRequestCollateral": 0,
+        "rework": 0,
+        "inputTokens": 160597,
+        "outputTokens": 5222,
+        "cachedInputTokens": 86784,
+        "estimatedUsd": 0.050593,
+        "latencyMsAverage": 9048,
+        "toolCalls": 8
+      },
+      "gated": {
+        "runs": 12,
+        "expectedDecisionMatches": 12,
+        "wrongActivations": 0,
+        "missedActivations": 0,
+        "explicitRequestCollateral": 0,
+        "blockingFailures": 0,
+        "rework": 0,
+        "inputTokens": 223148,
+        "outputTokens": 9032,
+        "cachedInputTokens": 138880,
+        "estimatedUsd": 0.073851,
+        "latencyMsAverage": 13500,
+        "toolCalls": 15
+      }
+    },
+    "claimBoundary": "Small single-model sample tied across arms. Does not show superiority over baseline, universal behavior, cross-host generalization, or positive ROI."
+  },
   "adapters": {
     "codex": {
       "entrypoint": "scripts/value-gated-activation-host-adapter.mjs",
@@ -12,7 +55,7 @@
       "capabilities": {
         "rule_injection": {
           "status": "tested",
-          "evidence": "codex debug prompt-input renders the managed pointer in an isolated HOME and in the real global AGENTS.md append path; this is model-visible prompt assembly, not model compliance"
+          "evidence": "codex debug prompt-input renders the managed pointer in an isolated HOME and in the real global AGENTS.md append path; this is model-visible prompt assembly, not a universal compliance claim"
         },
         "skill_discovery": {
           "status": "tested",
@@ -20,11 +63,11 @@
         },
         "explicit_request_preserved": {
           "status": "tested",
-          "evidence": "a user request naming a Skill remains verbatim in the isolated prompt input; model behavior was not run"
+          "evidence": "the user request naming a Skill remains verbatim in isolated prompt input; the gated arm also honored its one explicit-request holdout case without collateral"
         },
         "phase_change_instruction": {
           "status": "tested",
-          "evidence": "the managed rule instructs re-evaluation at task start, new conversation, and phase/goal/tool/risk changes; model compliance was not run"
+          "evidence": "the managed rule instructs re-evaluation at task start, new conversation, and phase/goal/tool/risk changes; the gated arm produced the expected stop decision on the phase-change holdout case"
         },
         "idempotent_enable": {
           "status": "tested",
@@ -56,27 +99,124 @@
         },
         "minimal_skill_selection": {
           "status": "not_run",
-          "reason": "host wiring exposes only metadata and does not preload bodies; no model selected a minimal set"
+          "reason": "the holdout tested single-candidate selection only; multi-candidate minimal-set selection was not run"
+        },
+        "model_behavior": {
+          "status": "tested",
+          "evidence": "modelEvidence records 24 isolated Codex runs: both arms matched 12/12 expected decisions; gated arm had 0 wrong activations, 0 missed activations, 0 explicit-request collateral, and 0 blocking failures"
+        },
+        "activation_accuracy": {
+          "status": "tested",
+          "evidence": "bounded to the frozen 12-scenario synthetic holdout and one local-router model alias; both arms were 12/12, so no relative advantage is shown"
+        },
+        "context_overhead": {
+          "status": "tested",
+          "evidence": "bounded real usage from modelEvidence: gated arm used more input, output, and cached input tokens than baseline on the same 12 scenarios; not a general cost prediction"
+        },
+        "latency_overhead": {
+          "status": "tested",
+          "evidence": "bounded real durations from modelEvidence: gated average latency 13500 ms vs baseline 9048 ms; not a general latency guarantee"
+        },
+        "roi": {
+          "status": "inconclusive",
+          "reason": "the 12-scenario holdout tied on expected decisions while gated token and latency measurements were higher; no positive return on investment is demonstrated"
+        }
+      }
+    },
+    "omp_profile": {
+      "entrypoint": "scripts/value-gated-activation-host-adapter.mjs",
+      "probe": "scripts/probe-omp-host.mjs",
+      "mechanism": "profile-append-system-append-and-single-direction-skill-symlink",
+      "scope": "explicit-existing-agent-dir-or-isolated-temp-home-profile; probe sends no model prompt",
+      "verifiedVersion": "omp/18.12.6",
+      "capabilities": {
+        "rule_injection": {
+          "status": "tested",
+          "evidence": "probe-omp-host.mjs starts OMP 18.12.6 RPC in an isolated temp HOME/profile; get_state systemPrompt contains the managed pointer from APPEND_SYSTEM.md while preserving pre-existing append bytes"
+        },
+        "skill_discovery": {
+          "status": "tested",
+          "evidence": "the same isolated get_state systemPrompt lists the canonical value-gated-activation skill metadata without preloading the full SKILL.md body"
+        },
+        "disable": {
+          "status": "tested",
+          "evidence": "after rollback/disable, a new isolated OMP get_state contains neither the managed pointer nor value-gated-activation metadata"
+        },
+        "rollback": {
+          "status": "tested",
+          "evidence": "the OMP profile APPEND_SYSTEM.md is restored byte-exact to its pre-install content and the one-way skill symlink is removed"
+        },
+        "idempotent_enable": {
+          "status": "tested",
+          "evidence": "a second OMP profile enable returns changed=false; tests cover bytes and status unchanged"
+        },
+        "isolated_home_guard": {
+          "status": "tested",
+          "evidence": "isolated --home mode refuses non-temp HOME and symlinked profile path components; explicit --agent-dir must be an existing real directory"
+        },
+        "broken_link_repair": {
+          "status": "tested",
+          "evidence": "OMP profile repair covers managed broken links and refuses foreign targets in scripts/value-gated-activation-host-adapter.test.mjs"
+        },
+        "explicit_request_preserved": {
+          "status": "not_run",
+          "reason": "the host probe intentionally sends no model prompt; explicit-request behavior for OMP was not exercised"
         },
         "model_behavior": {
           "status": "not_run",
-          "reason": "no real model session was invoked"
+          "reason": "no OMP model prompt was sent; real model behavior is only recorded for the isolated Codex host"
         },
         "activation_accuracy": {
           "status": "not_run",
-          "reason": "no model behavior sample exists"
+          "reason": "no OMP model behavior sample exists"
         },
         "context_overhead": {
           "status": "not_run",
-          "reason": "prompt-input visibility is not a token-cost measurement"
+          "reason": "OMP system prompt text was observed, but provider tokenization and model usage were not measured"
         },
         "latency_overhead": {
           "status": "not_run",
-          "reason": "local wiring checks do not measure model latency"
+          "reason": "no OMP model latency was measured"
         },
         "roi": {
           "status": "not_run",
-          "reason": "no controlled outcome or cost measurements exist"
+          "reason": "no controlled OMP outcome or cost measurements exist"
+        }
+      }
+    },
+    "opencode": {
+      "entrypoint": "none in this repository",
+      "mechanism": "isolated-discovery-probe-only; no thin-rule adapter",
+      "scope": "synthetic-skill-discovery-under-temp-home-and-xdg-directories",
+      "verifiedVersion": "opencode 1.19.4",
+      "capabilities": {
+        "skill_discovery": {
+          "status": "tested",
+          "evidence": "an isolated temp HOME/XDG `opencode debug skill` run listed the synthetic vga-discovery-probe and its temporary SKILL.md location; the probe command is documented in README Host Coverage"
+        },
+        "rule_injection": {
+          "status": "not_run",
+          "reason": "no adapter exists and no instruction-file or prompt injection was verified"
+        },
+        "disable": {
+          "status": "not_run",
+          "reason": "no OpenCode adapter or disable path exists in this repository"
+        },
+        "rollback": {
+          "status": "not_run",
+          "reason": "no OpenCode adapter or rollback path exists in this repository"
+        },
+        "explicit_request_preserved": {
+          "status": "not_run",
+          "reason": "no OpenCode model prompt was sent"
+        },
+        "model_behavior": {
+          "status": "not_run",
+          "reason": "no OpenCode model prompt was sent"
+        },
+        "roi": {
+          "status": "not_run",
+          "reason": "no controlled OpenCode outcome or cost measurements exist"
         }
       }
     },
@@ -131,23 +271,34 @@
   "hosts": {
     "codex": {
       "status": "tested",
-      "adapter": "scripts/value-gated-activation-host-adapter.mjs"
+      "adapter": "scripts/value-gated-activation-host-adapter.mjs",
+      "verifiedVersion": "codex-cli 0.178.0",
+      "scope": "host wiring plus bounded isolated model evidence; not a general model or ROI claim",
+      "probe": "node --test scripts/value-gated-activation-host-adapter.test.mjs"
     },
     "opencode": {
       "status": "untested",
-      "adapter": "none in this repository"
+      "adapter": "none in this repository",
+      "verifiedVersion": "opencode 1.19.4",
+      "reason": "isolated discovery-only probe passed, but no adapter verifies thin-rule injection, disable/rollback, explicit-request preservation, or model behavior",
+      "probeInstructions": "README.md Host Coverage: OpenCode Discovery-Only Probe"
     },
     "omp": {
-      "status": "untested",
-      "adapter": "none in this repository"
+      "status": "tested",
+      "adapter": "scripts/value-gated-activation-host-adapter.mjs omp-profile",
+      "verifiedVersion": "omp/18.12.6",
+      "scope": "isolated temp HOME/profile wiring only; model behavior and explicit-request paths are not_run",
+      "probe": "node scripts/probe-omp-host.mjs"
     },
     "orca": {
       "status": "untested",
-      "adapter": "none in this repository"
+      "adapter": "none in this repository",
+      "reason": "host-specific wiring was not implemented or verified"
     },
     "claude_code": {
       "status": "untested",
-      "adapter": "none in this repository"
+      "adapter": "none in this repository",
+      "reason": "host-specific wiring was not implemented or verified"
     }
   }
 }

@@ -1,0 +1,83 @@
+{
+  "schema": "10k-skill.evidence-envelope/v1",
+  "envelopeId": "ev-example-pass",
+  "createdAt": "2026-12-20T12:00:00Z",
+  "producer": {
+    "name": "value-gated-activation",
+    "version": "0.1.0"
+  },
+  "subject": {
+    "kind": "verification",
+    "id": "fallback-compose-cli",
+    "ruleVersion": "0.1.0",
+    "ruleSha256": "28bdb4394dd7b80d2ff629189da1b11df1fba1e6b57abbfe2e053738c2770f31"
+  },
+  "host": {
+    "name": "generic-api",
+    "version": null,
+    "isolation": "stateless",
+    "network": "not_used"
+  },
+  "input": {
+    "summary": "Synthetic direct request naming $format-report, plus an empty-user-message rejection payload; no personal data.",
+    "sha256": "2ccad6ff4da4485f116d0e81da9bab68cbcf7a7bea8be9a812b199fddedb6a9a"
+  },
+  "command": {
+    "argv": [
+      "node",
+      "scripts/value-gated-activation-host-adapter.mjs",
+      "fallback",
+      "compose",
+      "--role",
+      "system",
+      "--input",
+      "-"
+    ],
+    "cwd": "$REPO_ROOT",
+    "env": {
+      "NODE_ENV": "test"
+    }
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64"
+  },
+  "checks": [
+    {
+      "id": "valid-compose",
+      "expect": "success",
+      "status": "pass",
+      "executed": true,
+      "exitCode": 0,
+      "startedAt": "2026-12-20T12:00:00Z",
+      "finishedAt": "2026-12-20T12:00:00.020Z",
+      "durationMs": 20,
+      "stdoutSha256": "c727153739c33dab51c4c5e1a5c680cb569be124b11c41c5a5e028f321a36994",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "id": "empty-user-message-rejected",
+      "expect": "rejection",
+      "status": "pass",
+      "executed": true,
+      "exitCode": 2,
+      "startedAt": "2026-12-20T12:00:00.021Z",
+      "finishedAt": "2026-12-20T12:00:00.030Z",
+      "durationMs": 9,
+      "stdoutSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderrSha256": "5e1a1f6f46b1b5f8ffc27e34674c4a19a5badbe4ca4d4d123f8fccd2a112ee97"
+    }
+  ],
+  "result": {
+    "status": "pass",
+    "summary": "Valid compose succeeds and an empty user message is rejected with a non-zero exit.",
+    "notRunReason": null
+  },
+  "rollback": {
+    "command": null,
+    "verified": null
+  },
+  "extensions": {
+    "example": "Static structural fixture. Output hashes and exit codes match the two deterministic adapter commands on 2026-12-20; timestamps are normalized."
+  }
+}

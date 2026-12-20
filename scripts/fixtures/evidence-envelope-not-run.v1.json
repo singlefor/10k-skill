@@ -1,0 +1,60 @@
+{
+  "schema": "10k-skill.evidence-envelope/v1",
+  "envelopeId": "ev-example-not-run",
+  "createdAt": "2026-12-20T12:00:00Z",
+  "producer": {
+    "name": "value-gated-activation",
+    "version": "0.1.0"
+  },
+  "subject": {
+    "kind": "decision",
+    "id": "omp-model-behavior-explicit-request",
+    "ruleVersion": "0.1.0",
+    "ruleSha256": "28bdb4394dd7b80d2ff629189da1b11df1fba1e6b57abbfe2e053738c2770f31"
+  },
+  "host": {
+    "name": "omp",
+    "version": "18.12.6",
+    "isolation": "temp-profile",
+    "network": "not_used"
+  },
+  "input": {
+    "summary": "Synthetic explicit-request case reserved for a future OMP model run.",
+    "sha256": "17f8454cc502920ef29db9ccf086eb7df8706daaa0f49a43917e038657cce0fb"
+  },
+  "command": {
+    "argv": ["node", "scripts/probe-omp-host.mjs"],
+    "cwd": "$REPO_ROOT",
+    "env": {
+      "DO_NOT_TRACK": "1"
+    }
+  },
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64"
+  },
+  "checks": [
+    {
+      "id": "future-model-run",
+      "expect": "success",
+      "status": "not_run",
+      "executed": false,
+      "exitCode": null,
+      "startedAt": null,
+      "finishedAt": null,
+      "durationMs": null,
+      "stdoutSha256": null,
+      "stderrSha256": null
+    }
+  ],
+  "result": {
+    "status": "not_run",
+    "summary": "The host wiring probe intentionally sends no model prompt, so model behavior remains unexecuted.",
+    "notRunReason": "No OMP model prompt is sent; isolated wiring only."
+  },
+  "artifacts": [],
+  "rollback": {
+    "command": null,
+    "verified": null
+  }
+}

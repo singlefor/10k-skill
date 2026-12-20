@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run repository tests
+        run: node --test scripts/*.test.mjs
+      - name: Check public repository boundary
+        run: node scripts/check-repo-boundary.mjs
+      - name: Check bilingual documentation sync
+        run: node scripts/check-bilingual-docs.mjs
+      - name: Validate evidence envelope with Python
+        run: python3 scripts/evidence_envelope.py validate scripts/fixtures/evidence-envelope-valid.v1.json

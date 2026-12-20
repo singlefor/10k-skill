@@ -1,0 +1,48 @@
+{
+  "schema": "value-gated-activation.compatibility/v1",
+  "projectVersion": "0.1.0",
+  "status": "pre_1_0",
+  "runtime": {
+    "node": {
+      "minimum": "20",
+      "verifiedLocally": "22.18.0"
+    },
+    "pythonOptional": {
+      "minimum": "3.9",
+      "verifiedLocally": "3.15.0",
+      "usage": "evidence-envelope validator and its tests only"
+    }
+  },
+  "contracts": {
+    "managedBlock": 1,
+    "fallbackRequest": "value-gated-activation.fallback-request/v1",
+    "capabilityMatrix": "value-gated-activation.host-capability-matrix/v1",
+    "evidenceEnvelope": "10k-skill.evidence-envelope/v1"
+  },
+  "verifiedHosts": {
+    "codex": {
+      "version": "0.178.0",
+      "status": "tested",
+      "scope": "isolated temp HOME wiring and isolated dual-arm model comparison; not a claim about any user installation"
+    },
+    "omp": {
+      "version": "18.12.6",
+      "status": "tested",
+      "scope": "isolated temp HOME/profile wiring through RPC get_state only; no model prompt was sent"
+    },
+    "opencode": {
+      "version": "1.19.4",
+      "status": "untested",
+      "scope": "isolated synthetic-skill discovery observed; no adapter; thin-rule injection, disable/rollback, explicit-request preservation, and model behavior not run"
+    },
+    "orca": {
+      "status": "untested"
+    },
+    "claude_code": {
+      "status": "untested"
+    }
+  },
+  "upgradePolicy": "Patch and minor releases keep managed block v1 readable by status, disable, and rollback. A future managed-block version requires an owner-reviewed migration that accepts both old and new markers, refuses mixed or unmanaged markers, and verifies byte-exact rollback before release.",
+  "deprecationPolicy": "Keep read, disable, and rollback support for a deprecated managed-block or protocol version for at least one minor release after its replacement ships, with migration notes in CHANGELOG.md.",
+  "compatibilityRule": "Before 1.0, minor versions may change internal layouts with migration notes, while patch versions keep CLI and JSON contracts backward compatible. From 1.0 onward, CLI and machine-readable schemas follow Semantic Versioning."
+}
