@@ -6,7 +6,7 @@
 
 ## 原则
 
-- 唯一核心规则维护在 [SKILL.md](../shared-skills/value-gated-activation/SKILL.md)，唯一参考维护在 [activation-contract.md](../shared-skills/value-gated-activation/references/activation-contract.md)。适配器只投影指针或逐字内容，不复制决策逻辑。
+- 规范性语义维护在[核心规格](planning/value-gated-activation-spec-v0.1.md)，唯一操作入口维护在 [SKILL.md](../shared-skills/value-gated-activation/SKILL.md)，唯一派生参考维护在 [activation-contract.md](../shared-skills/value-gated-activation/references/activation-contract.md)。适配器只投影指针或逐字内容，不复制决策逻辑。
 - 默认优先零个可选 Skill；能力、元数据或证据未知时失败关闭。用户明确请求与独立安全/权限门保持不变。
 - 只记录真实执行结果。`not_run`、`blocked`、`inconclusive` 与 `pass` 含义不同，不得互换。
 - 公开文档只说明本项目自身行为与可复现证据。外部研究、比较材料与临时本地调查留在仓库之外。

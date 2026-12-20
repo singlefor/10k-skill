@@ -6,7 +6,7 @@ This guide defines how the project remains maintainable without turning into an 
 
 ## Principles
 
-- Keep one canonical rule in [SKILL.md](../shared-skills/value-gated-activation/SKILL.md) and one reference in [activation-contract.md](../shared-skills/value-gated-activation/references/activation-contract.md). Adapters project pointers or verbatim content; they do not fork the decision logic.
+- Keep normative semantics in the [core specification](planning/value-gated-activation-spec-v0.1.md), one operational entry in [SKILL.md](../shared-skills/value-gated-activation/SKILL.md), and one derived reference in [activation-contract.md](../shared-skills/value-gated-activation/references/activation-contract.md). Adapters project pointers or verbatim content; they do not fork the decision logic.
 - Prefer zero optional skills and fail closed when capability, metadata, or evidence is unknown. Explicit user requests and independent safety/permission gates remain intact.
 - Record only what was actually executed. `not_run`, `blocked`, `inconclusive`, and `pass` are different states and must not be interchanged.
 - Public documentation describes this project's own behavior and reproducible evidence. Outside research, comparisons, and temporary local studies stay outside the repository.

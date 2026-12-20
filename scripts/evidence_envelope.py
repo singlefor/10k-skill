@@ -51,7 +51,8 @@ ISOLATIONS = {"temp-home", "temp-profile", "stateless", "none", "unknown"}
 NETWORKS = {"denied", "loopback", "not_used", "unknown"}
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 ISO_DATE_RE = re.compile(
-    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
+    r"^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})"
+    r"(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$"
 )
 SENSITIVE_KEY_RE = re.compile(
     r"(^|[_-])(api[_-]?key|secret|token|password|passwd|private[_-]?key|"
@@ -90,7 +91,10 @@ def _is_sha256(value: Any) -> bool:
 
 
 def _is_iso_date(value: Any) -> bool:
-    if not isinstance(value, str) or not ISO_DATE_RE.fullmatch(value):
+    if not isinstance(value, str):
+        return False
+    match = ISO_DATE_RE.fullmatch(value)
+    if not match or int(match.group(4)) > 23:
         return False
     try:
         _dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
@@ -334,6 +338,7 @@ def validate_evidence_envelope(data: Any) -> dict[str, Any]:
         _reject_unknown_fields(
             host, {"name", "version", "isolation", "network"}, "host", errors
         )
+        _require_fields(host, ["name", "version", "isolation", "network"], "host", errors)
         if not _is_non_empty_string(host.get("name")):
             errors.append("host.name must be non-empty")
         if host.get("version") is not None and not _is_non_empty_string(host.get("version")):
@@ -387,6 +392,7 @@ def validate_evidence_envelope(data: Any) -> dict[str, Any]:
         _reject_unknown_fields(
             result, {"status", "summary", "notRunReason"}, "result", errors
         )
+        _require_fields(result, ["status", "summary", "notRunReason"], "result", errors)
         status = result.get("status")
         if status not in RESULT_STATUSES:
             errors.append("result.status must be pass, fail, inconclusive, not_run, or blocked")
@@ -452,8 +458,8 @@ def validate_evidence_envelope(data: Any) -> dict[str, Any]:
     else:
         errors.append("result must be an object")
 
-    artifacts = data.get("artifacts")
-    if artifacts is not None:
+    if "artifacts" in data:
+        artifacts = data.get("artifacts")
         if not isinstance(artifacts, list):
             errors.append("artifacts must be an array")
         else:
@@ -478,17 +484,18 @@ def validate_evidence_envelope(data: Any) -> dict[str, Any]:
                     )
                 if not _is_sha256(artifact.get("sha256")):
                     errors.append(f"{field}.sha256 must be 64-character lowercase SHA-256")
-                if artifact.get("mediaType") is not None and not _is_non_empty_string(
+                if "mediaType" in artifact and not _is_non_empty_string(
                     artifact.get("mediaType")
                 ):
                     errors.append(f"{field}.mediaType must be a non-empty string when present")
 
-    rollback = data.get("rollback")
-    if rollback is not None:
+    if "rollback" in data:
+        rollback = data.get("rollback")
         if not isinstance(rollback, dict):
             errors.append("rollback must be an object")
         else:
             _reject_unknown_fields(rollback, {"command", "verified"}, "rollback", errors)
+            _require_fields(rollback, ["command", "verified"], "rollback", errors)
             if rollback.get("command") is not None and not _is_non_empty_string(
                 rollback.get("command")
             ):
@@ -508,6 +515,10 @@ def validate_evidence_envelope(data: Any) -> dict[str, Any]:
         "schema": EVIDENCE_ENVELOPE_SCHEMA,
         "errors": errors,
     }
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"invalid JSON constant: {value}")
 
 
 def main(argv: list[str]) -> int:
@@ -530,7 +541,10 @@ def main(argv: list[str]) -> int:
         else:
             with open(argv[1], "r", encoding="utf-8") as handle:
                 raw = handle.read()
-        result = validate_evidence_envelope(json.loads(raw))
+        # 标准 JSON 不接受 NaN/Infinity；与 Node JSON.parse 保持一致，避免非有限值藏进扩展字段。
+        result = validate_evidence_envelope(
+            json.loads(raw, parse_constant=_reject_json_constant)
+        )
     except Exception as error:  # noqa: BLE001 - 命令行必须输出机器可读的失败结果
         result = {
             "ok": False,

@@ -36,14 +36,18 @@ function validateWithJsCli(envelope) {
   return runNode([JS_VALIDATOR, "validate", "-"], JSON.stringify(envelope));
 }
 
-function validateWithPythonCli(envelope) {
-  return spawnSync("python3", [PY_VALIDATOR, "validate", "-"], {
+function runPython(args, input) {
+  return spawnSync("python3", args, {
     cwd: ROOT,
-    input: JSON.stringify(envelope),
+    input,
     encoding: "utf8",
     timeout: 30_000,
     maxBuffer: 8 * 1024 * 1024,
   });
+}
+
+function validateWithPythonCli(envelope) {
+  return runPython([PY_VALIDATOR, "validate", "-"], JSON.stringify(envelope));
 }
 
 function makeExecutedCheck(id, expect, startedAt, result) {
@@ -158,7 +162,7 @@ test("静态有效与 not_run 夹具均通过两种校验器", () => {
   }
 });
 
-test("两种校验器共同拒绝伪造 pass、not_run 混入执行、零退出拒绝和缺失哈希", () => {
+test("两种校验器共同拒绝伪造 pass、not_run 混入执行、零退出拒绝、缺失字段与非法日期", () => {
   const base = realExecutionEnvelope();
   const cases = [];
 
@@ -200,6 +204,30 @@ test("两种校验器共同拒绝伪造 pass、not_run 混入执行、零退出�
   noRejection.checks = [noRejection.checks[0]];
   cases.push(["pass-without-rejection", noRejection]);
 
+  const addCase = (name, mutate) => {
+    const envelope = structuredClone(base);
+    mutate(envelope);
+    cases.push([name, envelope]);
+  };
+  addCase("missing-host-version", (envelope) => delete envelope.host.version);
+  addCase("missing-result-notRunReason", (envelope) => delete envelope.result.notRunReason);
+  addCase("artifacts-null", (envelope) => { envelope.artifacts = null; });
+  addCase("rollback-null", (envelope) => { envelope.rollback = null; });
+  addCase("rollback-missing-command", (envelope) => delete envelope.rollback.command);
+  addCase("artifact-mediaType-null", (envelope) => {
+    envelope.artifacts = [{
+      path: "evidence/test.txt",
+      sha256: "a".repeat(64),
+      mediaType: null,
+    }];
+  });
+  addCase("invalid-calendar-date", (envelope) => {
+    envelope.createdAt = "2026-02-30T00:00:00Z";
+  });
+  addCase("invalid-end-of-day", (envelope) => {
+    envelope.createdAt = "2026-01-01T24:00:00Z";
+  });
+
   for (const [name, envelope] of cases) {
     const jsResult = validateEvidenceEnvelope(envelope);
     assert.equal(jsResult.ok, false, `${name} 必须被 JS 校验器拒绝`);
@@ -207,6 +235,29 @@ test("两种校验器共同拒绝伪造 pass、not_run 混入执行、零退出�
       const pyCli = validateWithPythonCli(envelope);
       assert.notEqual(pyCli.status, 0, `${name} 必须被 Python 校验器拒绝`);
       assert.equal(JSON.parse(pyCli.stdout).ok, false);
+    }
+  }
+});
+
+test("两种校验器接受省略可选字段、Schema 允许的 null 与合法闰日", () => {
+  const omittedOptional = structuredClone(realExecutionEnvelope());
+  delete omittedOptional.artifacts;
+  delete omittedOptional.rollback;
+  delete omittedOptional.extensions;
+  const nullableVersion = structuredClone(omittedOptional);
+  nullableVersion.host.version = null;
+  nullableVersion.createdAt = "2024-02-29T23:59:59.123+08:00";
+
+  for (const [name, envelope] of [
+    ["omitted-optional", omittedOptional],
+    ["nullable-version-and-leap-day", nullableVersion],
+  ]) {
+    const jsResult = validateEvidenceEnvelope(envelope);
+    assert.equal(jsResult.ok, true, `${name}: ${jsResult.errors.join("\n")}`);
+    if (PYTHON_AVAILABLE) {
+      const pyCli = validateWithPythonCli(envelope);
+      assert.equal(pyCli.status, 0, `${name}: ${pyCli.stdout || pyCli.stderr}`);
+      assert.equal(JSON.parse(pyCli.stdout).ok, true);
     }
   }
 });
@@ -242,21 +293,37 @@ test("两种校验器共同拒绝个人绝对路径、秘密值、敏感环境�
   }
 });
 
-test("校验命令行对非法 JSON 返回非零且输出机器可读失败", (t) => {
+test("校验命令行对非法 JSON 与非标准数值常量返回非零且输出机器可读失败", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "evidence-envelope-test-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const badFile = join(dir, "bad.json");
   writeFileSync(badFile, "{bad json");
-  const jsCli = runNode([JS_VALIDATOR, "validate", badFile]);
-  assert.equal(jsCli.status, 2);
-  assert.equal(JSON.parse(jsCli.stdout).ok, false);
-  if (PYTHON_AVAILABLE) {
-    const pyCli = spawnSync("python3", [PY_VALIDATOR, "validate", badFile], {
-      cwd: ROOT,
-      encoding: "utf8",
-      timeout: 30_000,
-    });
-    assert.notEqual(pyCli.status, 0);
-    assert.equal(JSON.parse(pyCli.stdout).ok, false);
+  const fixture = readFileSync(VALID_FIXTURE, "utf8");
+  const inputs = [
+    { label: "malformed-json", file: badFile, raw: null },
+    {
+      label: "nan-constant",
+      file: null,
+      raw: fixture.replace('"extensions": {', '"extensions": {\n    "nonstandard": NaN,'),
+    },
+    {
+      label: "infinity-constant",
+      file: null,
+      raw: fixture.replace('"extensions": {', '"extensions": {\n    "nonstandard": Infinity,'),
+    },
+  ];
+  for (const { label, file, raw } of inputs) {
+    const jsCli = file
+      ? runNode([JS_VALIDATOR, "validate", file])
+      : runNode([JS_VALIDATOR, "validate", "-"], raw);
+    assert.equal(jsCli.status, 2, label);
+    assert.equal(JSON.parse(jsCli.stdout).ok, false, label);
+    if (PYTHON_AVAILABLE) {
+      const pyCli = file
+        ? runPython([PY_VALIDATOR, "validate", file])
+        : runPython([PY_VALIDATOR, "validate", "-"], raw);
+      assert.notEqual(pyCli.status, 0, label);
+      assert.equal(JSON.parse(pyCli.stdout).ok, false, label);
+    }
   }
 });

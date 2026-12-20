@@ -31,7 +31,7 @@
 
 1. `$CODEX_HOME/AGENTS.md` 末尾的标记块：
    - 起始行：`# >>> value-gated-activation managed block v1 leading-newlines=N >>>`
-   - 块体：唯一的薄指针文本；只指向 `value-gated-activation` 唯一事实源，不复制核心规则。
+   - 块体：唯一的薄指针文本；只指向 `value-gated-activation` 唯一操作入口，不复制核心规则；其规范性语义仍以核心规格为准。
    - 结束行：`# <<< value-gated-activation managed block v1 <<<`
    - `N` 记录追加前文件是否已有结尾换行；回滚据此精确去掉追加的换行和块体。
 2. `$CODEX_HOME/skills/value-gated-activation`：指向当前项目根目录下 `shared-skills/value-gated-activation` 实路径的单向符号链接。
@@ -154,5 +154,5 @@ node "<canonical-repo>/scripts/value-gated-activation-host-adapter.mjs" codex-gl
 1. **模型对照结果**：冻结 holdout v2（SHA-256 `6d47bbf1afa5fcf753c5532e9e46ce4ad64c28bbefa490084a60045bf4d221e5`）已在隔离临时 Codex HOME 与工作区完成 12 场景 × 2 臂共 24 次真实运行；两臂均匹配 12/12 期望决定，门控臂无阻断级误启用、无漏启用、无显式请求误伤，但 input/output token、工具调用与平均时延均高于基线。该样本只报告有限观测，不宣称优于基线、跨宿主泛化或正 ROI。公开摘要见 `docs/model-evidence.md`，原始 holdout、逐场景记录与临时日志留在公开仓库外。
 2. **OMP 隔离 profile 接线**：`omp-profile` 复用相同的托管块与单向 Skill 软链机制，只追加 `APPEND_SYSTEM.md` 薄指针，不复制共享规则；`--home` 仅接受隔离临时 HOME，所有者授权安装可使用显式 `--agent-dir`。离线 RPC `get_state` 探针在 `omp/18.12.6` 验证薄指针可见、Skill 元数据发现、正文不预加载、重复启用幂等、禁用与字节级回滚；探针不发送模型提示。OMP 模型行为、显式点名保护、跳过路径、开销与 ROI 仍为 `not_run`。
 3. **其他宿主**：OpenCode `1.19.4` 只完成隔离临时目录下的合成 Skill 发现观测，无适配器，规则注入、禁用、回滚、显式点名与模型行为均未验证，能力矩阵保持 `untested`。Orca 与 Claude Code 亦无适配器并保持 `untested`。只有真实隔离通过的能力才允许标为 `tested`。
-4. **机器可读证据协议**：核心决策与验证使用 `10k-skill.evidence-envelope/v1`（`schemas/evidence-envelope.v1.schema.json`），由独立 JavaScript 与 Python 校验器共同拒绝伪造 `pass`、在 `not_run` 中混入已执行检查、零退出拒绝、缺失哈希、个人绝对路径、疑似秘密值、敏感环境键与未知字段。公开证据不得包含原始日志、秘密或内部台账。
+4. **机器可读证据协议**：核心决策与验证使用 `10k-skill.evidence-envelope/v1`（`schemas/evidence-envelope.v1.schema.json`）。该 Schema 固定结构形状；独立 JavaScript 与 Python 校验器在同一正反矩阵中共同拒绝伪造 `pass`、在 `not_run` 中混入已执行检查、零退出拒绝、缺失必填字段或哈希、不允许的显式 `null`、非法日历日期与非标准 JSON 常量，也共同拒绝个人绝对路径、疑似秘密值、敏感环境键与未知字段；合法 `null`、省略可选字段与合法闰日由正例保护。公开证据不得包含原始日志、秘密或内部台账。
 5. **版本、长期维护与演进**：`VERSION` 与 `host-adapters/value-gated-activation/compatibility.v1.json` 定义版本与兼容锁定；`docs/maintenance.md` 记录稳定检出、断链修复、废弃策略、所有者决策点、周期性真实回归触发条件与停止/回滚条件。项目不做自动自改、自动发布或自动提权。

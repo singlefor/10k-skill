@@ -2,7 +2,7 @@
 
 **English** | [简体中文](evidence-envelope.zh-CN.md)
 
-This page documents the versioned, language-neutral envelope for decisions and verification results. The normative validator behavior lives in [evidence-envelope.mjs](../scripts/evidence-envelope.mjs) and [evidence_envelope.py](../scripts/evidence_envelope.py); the structural JSON Schema is [evidence-envelope.v1.schema.json](../schemas/evidence-envelope.v1.schema.json).
+This page documents the versioned, language-neutral envelope for decisions and verification results. The [JSON Schema](../schemas/evidence-envelope.v1.schema.json) defines the structural shape; the independent [JavaScript](../scripts/evidence-envelope.mjs) and [Python](../scripts/evidence_envelope.py) validators also enforce cross-field and semantic rules.
 
 ## Purpose
 
@@ -38,6 +38,7 @@ Check expectations are `success` or `rejection`. Result statuses are `pass`, `fa
 - A `not_run` result requires a non-empty `notRunReason` and cannot contain executed, `pass`, or `fail` checks. Check entries marked `not_run` must set `executed=false` and `null` for exit code, timestamps, duration, and hashes.
 - `blocked` also requires a non-empty reason. `inconclusive` records an executed observation that does not support a directional claim.
 - Unknown fields are rejected at the top level and inside nested objects. Artifact paths must be relative and must not contain parent segments.
+- Missing required fields, calendar-invalid timestamps, non-standard JSON constants, and explicit `null` where the Schema does not allow it are rejected. Omitted optional objects and Schema-permitted nullable values remain valid.
 - Personal absolute paths, secret-like values, and non-redacted values under sensitive environment keys are rejected before publication. Redaction placeholders such as `[redacted]` may be used for omitted values.
 
 The validators are deliberately strict about forged state: a caller cannot promote `not_run` to `pass`, can not invent a zero-exit rejection, and cannot omit hashes for an executed check.
@@ -57,7 +58,7 @@ Each validator prints a JSON object with `ok`, `schema`, and `errors`, returns e
 
 [evidence-envelope-valid.v1.json](../scripts/fixtures/evidence-envelope-valid.v1.json) is a static structural example whose command outputs come from deterministic adapter success and empty-message rejection runs. [evidence-envelope-not-run.v1.json](../scripts/fixtures/evidence-envelope-not-run.v1.json) demonstrates an unexecuted model claim that must remain `not_run`.
 
-The JavaScript test suite executes the adapter for a real success path and a real rejection path, constructs an envelope from those observed exit codes and output hashes, and validates it with both implementations. It also verifies that both validators reject forged passes, executed checks inside `not_run`, zero-exit rejections, missing hashes, personal paths, secret-like values, sensitive environment keys, and unknown fields.
+The JavaScript test suite executes the adapter for a real success path and a real rejection path, constructs an envelope from those observed exit codes and output hashes, and validates it with both implementations. It also verifies that both validators reject forged passes, executed checks inside `not_run`, zero-exit rejections, missing fields or hashes, disallowed `null`, invalid dates, non-standard JSON constants, personal paths, secret-like values, sensitive environment keys, and unknown fields; positive cases protect omitted optional fields, allowed nullable values, and leap days.
 
 ```bash
 node --test scripts/evidence-envelope.test.mjs

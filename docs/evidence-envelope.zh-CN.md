@@ -2,7 +2,7 @@
 
 [English](evidence-envelope.md) | **简体中文**
 
-本页说明用于决策与验证结果的版本化、语言中立 envelope。规范性校验行为位于 [evidence-envelope.mjs](../scripts/evidence-envelope.mjs) 与 [evidence_envelope.py](../scripts/evidence_envelope.py)；结构 JSON Schema 为 [evidence-envelope.v1.schema.json](../schemas/evidence-envelope.v1.schema.json)。
+本页说明用于决策与验证结果的版本化、语言中立 envelope。[JSON Schema](../schemas/evidence-envelope.v1.schema.json) 固定结构形状；独立的 [JavaScript](../scripts/evidence-envelope.mjs) 与 [Python](../scripts/evidence_envelope.py) 校验器还执行跨字段与语义规则。
 
 ## 目的
 
@@ -38,6 +38,7 @@ envelope 用一个小型、可审计的结构记录测试了什么、在何种�
 - `not_run` 结果必须有非空 `notRunReason`，且不得包含已执行、`pass` 或 `fail` 检查。标为 `not_run` 的检查项必须设置 `executed=false`，退出码、时间戳、耗时与哈希均为 `null`。
 - `blocked` 同样需要非空原因。`inconclusive` 记录一个已执行但不足以支持方向性主张的观测。
 - 顶层与嵌套对象都拒绝未知字段。artifact 路径必须为相对路径且不得包含父级段。
+- 缺失必填字段、日历非法时间、非标准 JSON 常量以及 Schema 不允许的显式 `null` 均被拒绝；省略可选对象与 Schema 允许的可空值保持有效。
 - 发布前拒绝个人绝对路径、疑似秘密值以及敏感环境键下的未脱敏值。省略值时可使用 `[redacted]` 等脱敏占位。
 
 校验器严格拒绝伪造状态：调用方不能把 `not_run` 提升为 `pass`，不能伪造零退出拒绝，也不能省略已执行检查的哈希。
@@ -57,7 +58,7 @@ python3 scripts/evidence_envelope.py validate scripts/fixtures/evidence-envelope
 
 [evidence-envelope-valid.v1.json](../scripts/fixtures/evidence-envelope-valid.v1.json) 是静态结构示例，其命令输出来自确定性的适配器成功运行与空消息拒绝运行。[evidence-envelope-not-run.v1.json](../scripts/fixtures/evidence-envelope-not-run.v1.json) 展示必须保持 `not_run` 的未执行模型声明。
 
-JavaScript 测试套件会真实执行适配器的成功路径与拒绝路径，用观测到的退出码与输出哈希构造 envelope，再用两种实现共同校验。测试还验证两种校验器拒绝伪造 pass、`not_run` 中混入已执行检查、零退出拒绝、缺失哈希、个人路径、疑似秘密值、敏感环境键与未知字段。
+JavaScript 测试套件会真实执行适配器的成功路径与拒绝路径，用观测到的退出码与输出哈希构造 envelope，再用两种实现共同校验。测试还验证两种校验器拒绝伪造 pass、`not_run` 中混入已执行检查、零退出拒绝、缺失字段或哈希、不允许的 `null`、非法日期、非标准 JSON 常量、个人路径、疑似秘密值、敏感环境键与未知字段；正例保护省略可选字段、允许的可空值与闰日。
 
 ```bash
 node --test scripts/evidence-envelope.test.mjs
