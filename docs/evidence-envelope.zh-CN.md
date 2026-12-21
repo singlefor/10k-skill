@@ -4,6 +4,8 @@
 
 本页说明用于决策与验证结果的版本化、语言中立 envelope。[JSON Schema](../schemas/evidence-envelope.v1.schema.json) 固定结构形状；独立的 [JavaScript](../scripts/evidence-envelope.mjs) 与 [Python](../scripts/evidence_envelope.py) 校验器还执行跨字段与语义规则。
 
+自动一致性测试验证 schema 的结构字段、必填字段与枚举同 JavaScript 校验器一致；语义校验仍以 JavaScript 与 Python 校验器为准。
+
 ## 目的
 
 envelope 用一个小型、可审计的结构记录测试了什么、在何种命令与环境执行、观测结果是否支持所声明状态。它面向核心决策、安装器与宿主检查以及隔离模型证据，不替代原始日志、测试运行器或所有者评审，也不是工作流平台。

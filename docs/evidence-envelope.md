@@ -4,6 +4,8 @@
 
 This page documents the versioned, language-neutral envelope for decisions and verification results. The [JSON Schema](../schemas/evidence-envelope.v1.schema.json) defines the structural shape; the independent [JavaScript](../scripts/evidence-envelope.mjs) and [Python](../scripts/evidence_envelope.py) validators also enforce cross-field and semantic rules.
 
+Automated consistency tests verify that the schema's structural fields, required fields, and enumerations agree with the JavaScript validator; semantic validation remains authoritative in the JavaScript and Python validators.
+
 ## Purpose
 
 The envelope provides one small, auditable shape for recording what was tested, under which command and environment, and whether the observed result supports the claimed status. It is intended for core decisions, installer and host checks, and isolated model evidence. It does not replace raw logs, test runners, or owner review, and it is not a workflow platform.
